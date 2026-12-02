@@ -1,0 +1,58 @@
+{
+  "departments": [
+    {"id": 1, "name": "Цех сборки"},
+    {"id": 2, "name": "Электромонтажный участок"},
+    {"id": 3, "name": "Склад"}
+  ],
+  "positions": [
+    {"id": 1, "title": "Монтажник"},
+    {"id": 2, "title": "Электромонтёр"},
+    {"id": 3, "title": "Кладовщик"}
+  ],
+  "employees": [
+    {"id": 1, "full_name": "Иванов Иван Иванович",   "department_id": 1, "position_id": 1, "hire_date": "2026-09-01"},
+    {"id": 2, "full_name": "Петров Пётр Петрович",   "department_id": 2, "position_id": 2, "hire_date": "2025-03-15"},
+    {"id": 3, "full_name": "Сидорова Анна Олеговна", "department_id": 2, "position_id": 2, "hire_date": "2026-10-20"},
+    {"id": 4, "full_name": "Кузнецов Олег Юрьевич",  "department_id": 3, "position_id": 3, "hire_date": "2024-11-11"},
+    {"id": 5, "full_name": "Смирнова Елена Павловна","department_id": 1, "position_id": 1, "hire_date": "2026-08-05"}
+  ],
+  "instructors": [
+    {"id": 1, "full_name": "Орлова Мария Сергеевна"},
+    {"id": 2, "full_name": "Волков Денис Андреевич"}
+  ],
+  "scenarios": [
+    {"id": 1, "title": "Работа на высоте",               "pass_score": 70, "time_limit_sec": 900,  "max_attempts": 3},
+    {"id": 2, "title": "Электробезопасность (до 1000 В)", "pass_score": 80, "time_limit_sec": 1200, "max_attempts": 3}
+  ],
+  "criteria": [
+    {"id": 1, "scenario_id": 1, "name": "Не проверена страховочная привязь", "penalty": 40, "is_critical": true},
+    {"id": 2, "scenario_id": 1, "name": "Нарушен порядок подъёма",           "penalty": 15, "is_critical": false},
+    {"id": 3, "scenario_id": 1, "name": "Не огорожена опасная зона",          "penalty": 10, "is_critical": false},
+    {"id": 4, "scenario_id": 2, "name": "Не снято напряжение",                "penalty": 50, "is_critical": true},
+    {"id": 5, "scenario_id": 2, "name": "Не вывешен запрещающий плакат",      "penalty": 10, "is_critical": false},
+    {"id": 6, "scenario_id": 2, "name": "Не проверено отсутствие напряжения", "penalty": 25, "is_critical": false},
+    {"id": 7, "scenario_id": 2, "name": "Не использованы диэлектрические перчатки", "penalty": 15, "is_critical": false}
+  ],
+  "assignments": [
+    {"id": 1, "employee_id": 1, "scenario_id": 1, "instructor_id": 1, "planned_date": "2026-11-10"},
+    {"id": 2, "employee_id": 2, "scenario_id": 2, "instructor_id": 2, "planned_date": "2026-11-11"},
+    {"id": 3, "employee_id": 3, "scenario_id": 2, "instructor_id": 2, "planned_date": "2026-11-11"},
+    {"id": 4, "employee_id": 5, "scenario_id": 1, "instructor_id": 1, "planned_date": "2026-11-12"}
+  ],
+  "attempts": [
+    {"id": 1, "assignment_id": 1, "attempt_no": 1, "started_at": "2026-11-10T10:00", "duration_sec": 840,  "admitted": true},
+    {"id": 2, "assignment_id": 2, "attempt_no": 1, "started_at": "2026-11-11T09:30", "duration_sec": 1100, "admitted": true},
+    {"id": 3, "assignment_id": 3, "attempt_no": 1, "started_at": "2026-11-11T11:00", "duration_sec": 1380, "admitted": true},
+    {"id": 4, "assignment_id": 3, "attempt_no": 2, "started_at": "2026-11-13T11:00", "duration_sec": 1150, "admitted": true},
+    {"id": 5, "assignment_id": 4, "attempt_no": 1, "started_at": "2026-11-12T14:00", "duration_sec": 930,  "admitted": true}
+  ],
+  "attempt_errors": [
+    {"attempt_id": 1, "criterion_id": 3, "count": 1},
+    {"attempt_id": 2, "criterion_id": 5, "count": 1},
+    {"attempt_id": 3, "criterion_id": 4, "count": 1},
+    {"attempt_id": 3, "criterion_id": 7, "count": 2},
+    {"attempt_id": 4, "criterion_id": 5, "count": 1},
+    {"attempt_id": 5, "criterion_id": 2, "count": 2},
+    {"attempt_id": 5, "criterion_id": 3, "count": 1}
+  ]
+}
