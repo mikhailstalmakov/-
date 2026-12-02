@@ -1,0 +1,369 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_vr_training" targetNamespace="http://bpmn.io/schema/bpmn" exporter="hand-written generator" exporterVersion="1.0">
+  <bpmn:collaboration id="Collaboration_1">
+    <bpmn:participant id="Participant_1" name="Проведение VR-тренировки сотрудника с оценкой результата" processRef="Process_vr_training"/>
+  </bpmn:collaboration>
+  <bpmn:process id="Process_vr_training" name="Проведение VR-тренировки" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_1">
+      <bpmn:lane id="Lane_0" name="Руководитель подразделения">
+        <bpmn:flowNodeRef>StartEvent_need</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_request</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_head</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_1" name="Специалист отдела обучения (инструктор)">
+        <bpmn:flowNodeRef>Task_assign</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Timer_date</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_admit</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gw_admitted</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_review</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gw_limit</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_2" name="Сотрудник (обучаемый)">
+        <bpmn:flowNodeRef>Task_intro</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_main</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_3" name="VR-система обучения">
+        <bpmn:flowNodeRef>Task_load</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_record</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_score</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gw_passed</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gw_merge</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_protocol</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gw_split</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gw_join</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_done</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_4" name="Отдел кадров">
+        <bpmn:flowNodeRef>Task_hr</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="StartEvent_need" name="Выявлена потребность в обучении">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Task_request" name="Сформировать заявку на обучение">
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_assign" name="Назначить сценарий, сотрудника и дату">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:intermediateCatchEvent id="Timer_date" name="Наступила дата тренировки">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerDef_1">
+        <bpmn:timeDate xsi:type="bpmn:tFormalExpression">${plannedDate}</bpmn:timeDate>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:userTask id="Task_admit" name="Проверить допуск к тренировке">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:incoming>Flow_17</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gw_admitted" name="Допущен?">
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_load" name="Загрузить сценарий под сотрудника">
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:manualTask id="Task_intro" name="Пройти вводную часть">
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+    </bpmn:manualTask>
+    <bpmn:manualTask id="Task_main" name="Выполнить основной сценарий">
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+    </bpmn:manualTask>
+    <bpmn:serviceTask id="Task_record" name="Зафиксировать действия, ошибки и время">
+      <bpmn:incoming>Flow_10</bpmn:incoming>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_score" name="Рассчитать оценку по критериям">
+      <bpmn:incoming>Flow_11</bpmn:incoming>
+      <bpmn:outgoing>Flow_12</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gw_passed" name="Зачтено?">
+      <bpmn:incoming>Flow_12</bpmn:incoming>
+      <bpmn:outgoing>Flow_13</bpmn:outgoing>
+      <bpmn:outgoing>Flow_14</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Task_review" name="Разобрать ошибки с сотрудником">
+      <bpmn:incoming>Flow_14</bpmn:incoming>
+      <bpmn:outgoing>Flow_15</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gw_limit" name="Лимит попыток исчерпан?">
+      <bpmn:incoming>Flow_15</bpmn:incoming>
+      <bpmn:outgoing>Flow_16</bpmn:outgoing>
+      <bpmn:outgoing>Flow_17</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="Gw_merge">
+      <bpmn:incoming>Flow_13</bpmn:incoming>
+      <bpmn:incoming>Flow_16</bpmn:incoming>
+      <bpmn:outgoing>Flow_18</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_protocol" name="Сформировать протокол">
+      <bpmn:incoming>Flow_18</bpmn:incoming>
+      <bpmn:outgoing>Flow_19</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:parallelGateway id="Gw_split">
+      <bpmn:incoming>Flow_19</bpmn:incoming>
+      <bpmn:outgoing>Flow_20</bpmn:outgoing>
+      <bpmn:outgoing>Flow_21</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:userTask id="Task_head" name="Ознакомиться с протоколом">
+      <bpmn:incoming>Flow_20</bpmn:incoming>
+      <bpmn:outgoing>Flow_22</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_hr" name="Внести запись в кадровый учёт">
+      <bpmn:incoming>Flow_21</bpmn:incoming>
+      <bpmn:outgoing>Flow_23</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:parallelGateway id="Gw_join">
+      <bpmn:incoming>Flow_22</bpmn:incoming>
+      <bpmn:incoming>Flow_23</bpmn:incoming>
+      <bpmn:outgoing>Flow_24</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:endEvent id="EndEvent_done" name="Протокол передан">
+      <bpmn:incoming>Flow_24</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="StartEvent_need" targetRef="Task_request"/>
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Task_request" targetRef="Task_assign"/>
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Task_assign" targetRef="Timer_date"/>
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Timer_date" targetRef="Task_admit"/>
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Task_admit" targetRef="Gw_admitted"/>
+    <bpmn:sequenceFlow id="Flow_6" name="Да" sourceRef="Gw_admitted" targetRef="Task_load">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${admitted}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_7" name="Нет, перенести дату" sourceRef="Gw_admitted" targetRef="Task_assign">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${!admitted}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_8" sourceRef="Task_load" targetRef="Task_intro"/>
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Task_intro" targetRef="Task_main"/>
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Task_main" targetRef="Task_record"/>
+    <bpmn:sequenceFlow id="Flow_11" sourceRef="Task_record" targetRef="Task_score"/>
+    <bpmn:sequenceFlow id="Flow_12" sourceRef="Task_score" targetRef="Gw_passed"/>
+    <bpmn:sequenceFlow id="Flow_13" name="Да" sourceRef="Gw_passed" targetRef="Gw_merge">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${score &gt;= passScore &amp;&amp; !critical}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_14" name="Нет" sourceRef="Gw_passed" targetRef="Task_review">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${score &lt; passScore || critical}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_15" sourceRef="Task_review" targetRef="Gw_limit"/>
+    <bpmn:sequenceFlow id="Flow_16" name="Да" sourceRef="Gw_limit" targetRef="Gw_merge">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${attempts &gt;= maxAttempts}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_17" name="Нет, повторная попытка" sourceRef="Gw_limit" targetRef="Task_admit">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${attempts &lt; maxAttempts}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_18" sourceRef="Gw_merge" targetRef="Task_protocol"/>
+    <bpmn:sequenceFlow id="Flow_19" sourceRef="Task_protocol" targetRef="Gw_split"/>
+    <bpmn:sequenceFlow id="Flow_20" sourceRef="Gw_split" targetRef="Task_head"/>
+    <bpmn:sequenceFlow id="Flow_21" sourceRef="Gw_split" targetRef="Task_hr"/>
+    <bpmn:sequenceFlow id="Flow_22" sourceRef="Task_head" targetRef="Gw_join"/>
+    <bpmn:sequenceFlow id="Flow_23" sourceRef="Task_hr" targetRef="Gw_join"/>
+    <bpmn:sequenceFlow id="Flow_24" sourceRef="Gw_join" targetRef="EndEvent_done"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Collaboration_1">
+      <bpmndi:BPMNShape id="Participant_1_di" bpmnElement="Participant_1" isHorizontal="true">
+        <dc:Bounds x="20" y="20" width="2230" height="700"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
+        <dc:Bounds x="50" y="20" width="2200" height="140"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
+        <dc:Bounds x="50" y="160" width="2200" height="140"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
+        <dc:Bounds x="50" y="300" width="2200" height="140"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_3_di" bpmnElement="Lane_3" isHorizontal="true">
+        <dc:Bounds x="50" y="440" width="2200" height="140"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_4_di" bpmnElement="Lane_4" isHorizontal="true">
+        <dc:Bounds x="50" y="580" width="2200" height="140"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="StartEvent_need_di" bpmnElement="StartEvent_need">
+        <dc:Bounds x="132" y="72" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="95" y="112" width="110" height="34"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_request_di" bpmnElement="Task_request">
+        <dc:Bounds x="217" y="57" width="106" height="66"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_assign_di" bpmnElement="Task_assign">
+        <dc:Bounds x="337" y="197" width="106" height="66"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Timer_date_di" bpmnElement="Timer_date">
+        <dc:Bounds x="492" y="212" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="455" y="252" width="110" height="34"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_admit_di" bpmnElement="Task_admit">
+        <dc:Bounds x="577" y="197" width="106" height="66"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_admitted_di" bpmnElement="Gw_admitted" isMarkerVisible="true">
+        <dc:Bounds x="727" y="207" width="46" height="46"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="690" y="171" width="120" height="30"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_load_di" bpmnElement="Task_load">
+        <dc:Bounds x="817" y="477" width="106" height="66"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_intro_di" bpmnElement="Task_intro">
+        <dc:Bounds x="937" y="337" width="106" height="66"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_main_di" bpmnElement="Task_main">
+        <dc:Bounds x="1057" y="337" width="106" height="66"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_record_di" bpmnElement="Task_record">
+        <dc:Bounds x="1057" y="477" width="106" height="66"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_score_di" bpmnElement="Task_score">
+        <dc:Bounds x="1177" y="477" width="106" height="66"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_passed_di" bpmnElement="Gw_passed" isMarkerVisible="true">
+        <dc:Bounds x="1327" y="487" width="46" height="46"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1290" y="537" width="120" height="30"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_review_di" bpmnElement="Task_review">
+        <dc:Bounds x="1297" y="197" width="106" height="66"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_limit_di" bpmnElement="Gw_limit" isMarkerVisible="true">
+        <dc:Bounds x="1447" y="207" width="46" height="46"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1410" y="257" width="120" height="30"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_merge_di" bpmnElement="Gw_merge" isMarkerVisible="true">
+        <dc:Bounds x="1567" y="487" width="46" height="46"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_protocol_di" bpmnElement="Task_protocol">
+        <dc:Bounds x="1657" y="477" width="106" height="66"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_split_di" bpmnElement="Gw_split">
+        <dc:Bounds x="1807" y="487" width="46" height="46"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_head_di" bpmnElement="Task_head">
+        <dc:Bounds x="1897" y="57" width="106" height="66"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_hr_di" bpmnElement="Task_hr">
+        <dc:Bounds x="1897" y="617" width="106" height="66"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_join_di" bpmnElement="Gw_join">
+        <dc:Bounds x="2047" y="487" width="46" height="46"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_done_di" bpmnElement="EndEvent_done">
+        <dc:Bounds x="2172" y="492" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="2135" y="532" width="110" height="34"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="168" y="90"/>
+        <di:waypoint x="217" y="90"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="323" y="90"/>
+        <di:waypoint x="390" y="90"/>
+        <di:waypoint x="390" y="197"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="443" y="230"/>
+        <di:waypoint x="492" y="230"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="528" y="230"/>
+        <di:waypoint x="577" y="230"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="683" y="230"/>
+        <di:waypoint x="727" y="230"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="773" y="230"/>
+        <di:waypoint x="870" y="230"/>
+        <di:waypoint x="870" y="477"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="750" y="253"/>
+        <di:waypoint x="750" y="286"/>
+        <di:waypoint x="390" y="286"/>
+        <di:waypoint x="390" y="263"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="923" y="510"/>
+        <di:waypoint x="990" y="510"/>
+        <di:waypoint x="990" y="403"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
+        <di:waypoint x="1043" y="370"/>
+        <di:waypoint x="1057" y="370"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+        <di:waypoint x="1110" y="403"/>
+        <di:waypoint x="1110" y="477"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
+        <di:waypoint x="1163" y="510"/>
+        <di:waypoint x="1177" y="510"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
+        <di:waypoint x="1283" y="510"/>
+        <di:waypoint x="1327" y="510"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13">
+        <di:waypoint x="1373" y="510"/>
+        <di:waypoint x="1567" y="510"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_14_di" bpmnElement="Flow_14">
+        <di:waypoint x="1350" y="487"/>
+        <di:waypoint x="1350" y="263"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_15_di" bpmnElement="Flow_15">
+        <di:waypoint x="1403" y="230"/>
+        <di:waypoint x="1447" y="230"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_16_di" bpmnElement="Flow_16">
+        <di:waypoint x="1493" y="230"/>
+        <di:waypoint x="1590" y="230"/>
+        <di:waypoint x="1590" y="487"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_17_di" bpmnElement="Flow_17">
+        <di:waypoint x="1470" y="207"/>
+        <di:waypoint x="1470" y="174"/>
+        <di:waypoint x="630" y="174"/>
+        <di:waypoint x="630" y="197"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_18_di" bpmnElement="Flow_18">
+        <di:waypoint x="1613" y="510"/>
+        <di:waypoint x="1657" y="510"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_19_di" bpmnElement="Flow_19">
+        <di:waypoint x="1763" y="510"/>
+        <di:waypoint x="1807" y="510"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_20_di" bpmnElement="Flow_20">
+        <di:waypoint x="1830" y="487"/>
+        <di:waypoint x="1830" y="90"/>
+        <di:waypoint x="1897" y="90"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_21_di" bpmnElement="Flow_21">
+        <di:waypoint x="1830" y="533"/>
+        <di:waypoint x="1830" y="650"/>
+        <di:waypoint x="1897" y="650"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_22_di" bpmnElement="Flow_22">
+        <di:waypoint x="2003" y="90"/>
+        <di:waypoint x="2070" y="90"/>
+        <di:waypoint x="2070" y="487"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_23_di" bpmnElement="Flow_23">
+        <di:waypoint x="2003" y="650"/>
+        <di:waypoint x="2070" y="650"/>
+        <di:waypoint x="2070" y="533"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_24_di" bpmnElement="Flow_24">
+        <di:waypoint x="2093" y="510"/>
+        <di:waypoint x="2172" y="510"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
