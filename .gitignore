@@ -16,3 +16,10 @@ UserSettings/
 __pycache__/
 *.pyc
 src/output/
+
+# Java
+*.class
+target/
+build/
+out/
+src/java/output/
