@@ -395,7 +395,10 @@ def main(argv):
         if employee_id not in index_by_id(data["employees"]):
             print(f"сотрудник {employee_id} не найден")
             return 3
-        for r in employee_history(data, employee_id):
+        history = employee_history(data, employee_id)
+        if not history:
+            print("  попыток нет")
+        for r in history:
             print(f"  {r['started_at']}  {r['scenario']:<34} попытка {r['attempt_no']}: "
                   f"{r['score']:>3} б. {'зачтено' if r['passed'] else 'не зачтено'}")
     elif command == "assign" and len(args) == 4:

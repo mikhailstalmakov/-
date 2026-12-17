@@ -189,7 +189,11 @@ public class App {
             out.println("сотрудник " + employeeId + " не найден");
             return 3;
         }
-        for (ProtocolService.HistoryRow r : protocolService.employeeHistory(employee.get())) {
+        List<ProtocolService.HistoryRow> history = protocolService.employeeHistory(employee.get());
+        if (history.isEmpty()) {
+            out.println("  попыток нет");
+        }
+        for (ProtocolService.HistoryRow r : history) {
             out.println(String.format("  %s  %-34s попытка %d: %3d б. %s", r.startedAt(), r.scenario(),
                     r.attemptNo(), r.score(), r.passed() ? "зачтено" : "не зачтено"));
         }

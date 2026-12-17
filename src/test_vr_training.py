@@ -97,6 +97,11 @@ def test_missing_file_reported_without_traceback():
     assert rc == 2 and out.strip() == "Не удалось прочитать данные: файл не найден: нет_такого_файла.json", (rc, out)
 
 
+def test_history_without_attempts():
+    rc, out = run_main(DATA, "history", "4")
+    assert rc == 0 and out == "  попыток нет\n", (rc, out)
+
+
 def run_all():
     tests = [(name, f) for name, f in sorted(globals().items()) if name.startswith("test_") and callable(f)]
     failed = 0

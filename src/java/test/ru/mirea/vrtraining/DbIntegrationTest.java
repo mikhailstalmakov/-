@@ -82,7 +82,7 @@ public class DbIntegrationTest {
         check("T17", "протокол сохраняется один раз и не перезаписывается", DbIntegrationTest::protocolSavedOnce);
         check("T18", "протокол несуществующей попытки: отказ, БД не меняется", DbIntegrationTest::protocolUnknown);
         check("T19", "demo сохраняет все протоколы, повторный запуск — ни одного", DbIntegrationTest::demoSavesProtocols);
-        check("T20", "история: хронология и неизвестный сотрудник", DbIntegrationTest::history);
+        check("T20", "история: хронология, неизвестный сотрудник, сотрудник без попыток", DbIntegrationTest::history);
         System.out.println("Ограничения схемы");
         check("T21", "CHECK: порог 101, пустое название, нулевой лимит отклоняются", DbIntegrationTest::checkConstraints);
         check("T22", "ON DELETE RESTRICT: сотрудник с назначениями, попытка с протоколом", DbIntegrationTest::restrictRules);
@@ -433,6 +433,7 @@ public class DbIntegrationTest {
         expect(r[0].equals("0") && r[1].indexOf("попытка 1:  14") < r[1].indexOf("попытка 2:  90")
                 && r[1].indexOf("попытка 1:  14") >= 0, "история сотрудника 3 неверна: " + r[1]);
         expectRc(app("history", "99"), 3, "сотрудник 99 не найден");
+        expectRc(app("history", "4"), 0, "попыток нет");                    // дефект D5
     }
 
     // ---------- ограничения схемы ----------

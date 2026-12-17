@@ -57,6 +57,7 @@ public class AppTest {
         check("инварианты модели: номер и лимит попыток, повтор критерия (ревью №4)", AppTest::modelInvariants);
         check("выгрузка протоколов воспроизводима при фиксированном времени (ревью №6)", AppTest::reproducibleExport);
         check("нет файла данных: одно понятное сообщение и код 2 (дефект D4)", AppTest::missingFile);
+        check("история сотрудника без попыток: «попыток нет» (дефект D5)", AppTest::historyWithoutAttempts);
         System.out.println("\nВсего: " + total + ", провалено: " + failed);
         System.exit(failed == 0 ? 0 : 1);
     }
@@ -119,6 +120,11 @@ public class AppTest {
     private static void missingFile() {
         String text = runApp("нет_такого_файла.json", "score");
         assertTrue(text.strip().equals("2\nНе удалось прочитать данные: файл не найден: нет_такого_файла.json"), text);
+    }
+
+    private static void historyWithoutAttempts() {
+        String text = runApp(DATA.toString(), "history", "4");
+        assertTrue(text.equals("0\n  попыток нет" + System.lineSeparator()), text);
     }
 
     private static void scoresMatchReport() throws Exception {
