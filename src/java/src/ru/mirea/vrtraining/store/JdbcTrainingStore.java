@@ -90,19 +90,52 @@ public class JdbcTrainingStore implements TrainingStore {
         return v;                                   // String, Boolean, null
     }
 
+    /**
+     * Правило «не больше одного открытого назначения на сценарий» проверяет TrainingRegistry по данным,
+     * прочитанным при запуске. Чтобы два сеанса не создали два назначения одновременно (дефект D3),
+     * запись сотрудника блокируется до конца транзакции и сверяется число его назначений на сценарий:
+     * если в БД их больше, чем знает этот сеанс, данные устарели и запись отменяется.
+     */
     @Override
     public Assignment saveAssignment(TrainingRegistry registry, AssignmentRequest r) throws StoreException {
-        String sql = "INSERT INTO assignments (employee_id, scenario_id, instructor_id, planned_date) "
-                + "VALUES (?, ?, ?, ?) RETURNING id";
+        long known = registry.getAssignments().stream()
+                .filter(a -> a.getEmployee() == r.employee() && a.getScenario() == r.scenario()).count();
         int id;
-        try (Connection c = connect(); PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setInt(1, r.employee().getId());
-            ps.setInt(2, r.scenario().getId());
-            ps.setInt(3, r.instructor().getId());
-            ps.setObject(4, r.plannedDate());
-            try (ResultSet rs = ps.executeQuery()) {
-                rs.next();
-                id = rs.getInt(1);
+        try (Connection c = connect()) {
+            c.setAutoCommit(false);
+            try {
+                try (PreparedStatement ps = c.prepareStatement("SELECT id FROM employees WHERE id = ? FOR UPDATE")) {
+                    ps.setInt(1, r.employee().getId());
+                    ps.executeQuery().close();
+                }
+                try (PreparedStatement ps = c.prepareStatement(
+                        "SELECT count(*) FROM assignments WHERE employee_id = ? AND scenario_id = ?")) {
+                    ps.setInt(1, r.employee().getId());
+                    ps.setInt(2, r.scenario().getId());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        rs.next();
+                        if (rs.getLong(1) != known) {
+                            c.rollback();
+                            throw new StoreException("назначение не сохранено: данные изменены другим пользователем "
+                                    + "(у сотрудника появилось назначение на этот сценарий), повторите команду", null);
+                        }
+                    }
+                }
+                try (PreparedStatement ps = c.prepareStatement("INSERT INTO assignments "
+                        + "(employee_id, scenario_id, instructor_id, planned_date) VALUES (?, ?, ?, ?) RETURNING id")) {
+                    ps.setInt(1, r.employee().getId());
+                    ps.setInt(2, r.scenario().getId());
+                    ps.setInt(3, r.instructor().getId());
+                    ps.setObject(4, r.plannedDate());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        rs.next();
+                        id = rs.getInt(1);
+                    }
+                }
+                c.commit();
+            } catch (SQLException e) {
+                c.rollback();
+                throw e;
             }
         } catch (SQLException e) {
             throw new StoreException("назначение не сохранено: " + describe(e), e);
