@@ -110,15 +110,16 @@ cls("TrainingRegistry", "TrainingRegistry", None, 40, 1030,
 cls("AssignmentException", "AssignmentException", "exception", 40, 1370, [],
     ["+ AssignmentException(message: String)"])
 cls("RatingService", "RatingService", None, 500, 1030,
-    ["- registry: TrainingRegistry", "- calculator: ScoreCalculator", "- sorter: MergeSorter<RatingRow>"],
+    ["~ ORDER: Comparator<RatingRow> {static}", "- registry: TrainingRegistry", "- calculator: ScoreCalculator",
+     "- sorter: MergeSorter<RatingRow>"],
     ["+ RatingService(registry: TrainingRegistry, calculator: ScoreCalculator)",
      "+ buildRating(scenario: Scenario): List<RatingRow>"])
 cls("RatingRow", "RatingService.RatingRow", "record", 500, 1210,
     ["- employee: String", "- score: int", "- passed: boolean", "- durationSec: int", "- attemptNo: int"],
     ["+ employee(): String", "+ score(): int", "+ passed(): boolean", "+ durationSec(): int", "+ attemptNo(): int"])
 cls("ProtocolService", "ProtocolService", None, 990, 1030,
-    ["- registry: TrainingRegistry", "- calculator: ScoreCalculator"],
-    ["+ buildProtocol(attempt: Attempt): Protocol", "+ employeeHistory(employee: Employee): List<HistoryRow>",
+    ["- registry: TrainingRegistry", "- calculator: ScoreCalculator", "- clock: Clock"],
+    ["+ ProtocolService(registry, calculator, clock: Clock)", "+ buildProtocol(attempt: Attempt): Protocol", "+ employeeHistory(employee: Employee): List<HistoryRow>",
      "+ exportProtocols(outDir: Path, fileName: String,", "      formatter: ProtocolFormatter): Path"])
 cls("HistoryRow", "ProtocolService.HistoryRow", "record", 990, 1220,
     ["- startedAt: LocalDateTime", "- scenario: String", "- attemptNo: int", "- score: int", "- passed: boolean"],
@@ -135,7 +136,8 @@ cls("JsonProtocolFormatter", "JsonProtocolFormatter", None, 1700, 1180, ["- CREA
 
 # --- io ---
 cls("JsonDataStore", "JsonDataStore", None, 2170, 1030, [],
-    ["+ load(path: Path): TrainingRegistry", "+ save(reg: TrainingRegistry, path: Path): void"])
+    ["+ load(path: Path): TrainingRegistry", "+ save(reg: TrainingRegistry, path: Path): void",
+     "- checkNoAttemptsAfterPass(reg, problems): void {static}"])
 cls("JsonParser", "JsonParser", None, 2170, 1150, ["- text: String", "- pos: int"],
     ["+ parse(text: String): Object {static}", "- readValue(): Object", "- readObject(): Map<String, Object>",
      "- readArray(): List<Object>", "- readString(): String", "- readNumber(): Object"])
@@ -151,7 +153,7 @@ cls("App", "App", None, 1600, 1380,
      "- jsonFormatter: ProtocolFormatter", "- out: PrintStream"],
     ["+ main(args: String[]): void {static}", "~ run(args: String[], out: PrintStream): int {static}",
      "~ execute(command: String, a: String[]): int", "- printScores(): void", "- printRating(): void",
-     "- printHistory(employeeId: int): void", "- assign(...): int", "- runDemo(): void"])
+     "- printHistory(employeeId: int): int", "- assign(...): int", "- runDemo(): void"])
 
 PACKAGES = [  # имя, x, y, w, h
     ("ru.mirea.vrtraining.model", 20, 50, 1410, 890),
