@@ -29,17 +29,28 @@ public class TrainingRegistry {
     private final Map<Integer, Assignment> assignments = new LinkedHashMap<>();
     private final Map<Integer, Attempt> attempts = new LinkedHashMap<>();
 
-    public void addDepartment(Department d) { departments.put(d.getId(), d); }
-    public void addPosition(Position p) { positions.put(p.getId(), p); }
-    public void addEmployee(Employee e) { employees.put(e.getId(), e); }
-    public void addInstructor(Instructor i) { instructors.put(i.getId(), i); }
-    public void addScenario(Scenario s) { scenarios.put(s.getId(), s); }
-    public void addAssignment(Assignment a) { assignments.put(a.getId(), a); }
-    public void addAttempt(Attempt t) { attempts.put(t.getId(), t); }
+    // Добавление: id должен быть положительным и уникальным в своей таблице, иначе IllegalArgumentException.
+    public void addDepartment(Department d) { put(departments, d.getId(), d, "departments"); }
+    public void addPosition(Position p) { put(positions, p.getId(), p, "positions"); }
+    public void addEmployee(Employee e) { put(employees, e.getId(), e, "employees"); }
+    public void addInstructor(Instructor i) { put(instructors, i.getId(), i, "instructors"); }
+    public void addScenario(Scenario s) { put(scenarios, s.getId(), s, "scenarios"); }
+    public void addAssignment(Assignment a) { put(assignments, a.getId(), a, "assignments"); }
+    public void addAttempt(Attempt t) { put(attempts, t.getId(), t, "attempts"); }
 
     public void addCriterion(Criterion c, Scenario owner) {
-        criteria.put(c.getId(), c);
+        put(criteria, c.getId(), c, "criteria");
         owner.addCriterion(c);
+    }
+
+    private static <T> void put(Map<Integer, T> map, int id, T value, String table) {
+        if (id <= 0) {
+            throw new IllegalArgumentException(table + ": id должен быть положительным, получено " + id);
+        }
+        if (map.containsKey(id)) {
+            throw new IllegalArgumentException(table + ": повтор id " + id);
+        }
+        map.put(id, value);
     }
 
     public Optional<Department> findDepartment(int id) { return Optional.ofNullable(departments.get(id)); }

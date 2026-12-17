@@ -25,8 +25,18 @@ public class Assignment {
         this.plannedDate = plannedDate;
     }
 
+    /** Новая попытка: номер не повторяется, число попыток не превышает лимит сценария. */
     public Attempt addAttempt(int attemptId, int attemptNo, java.time.LocalDateTime startedAt,
                               int durationSec, boolean admitted) {
+        for (Attempt a : attempts) {
+            if (a.getAttemptNo() == attemptNo) {
+                throw new IllegalArgumentException("назначение " + id + ": попытка №" + attemptNo + " уже есть");
+            }
+        }
+        if (attempts.size() >= scenario.getMaxAttempts()) {
+            throw new IllegalArgumentException("назначение " + id + ": исчерпан лимит попыток сценария ("
+                    + scenario.getMaxAttempts() + ")");
+        }
         Attempt attempt = new Attempt(attemptId, this, attemptNo, startedAt, durationSec, admitted);
         attempts.add(attempt);
         return attempt;

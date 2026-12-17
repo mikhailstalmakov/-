@@ -7,6 +7,9 @@ public abstract class Criterion {
     private final int penalty;
 
     protected Criterion(int id, String name, int penalty) {
+        if (penalty < 0) {
+            throw new IllegalArgumentException("штраф критерия " + id + " не может быть отрицательным: " + penalty);
+        }
         this.id = id;
         this.name = name;
         this.penalty = penalty;

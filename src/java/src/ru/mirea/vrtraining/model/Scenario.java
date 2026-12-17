@@ -14,6 +14,12 @@ public class Scenario {
     private final List<Criterion> criteria = new ArrayList<>();
 
     public Scenario(int id, String title, int passScore, int timeLimitSec, int maxAttempts) {
+        if (passScore < 0 || passScore > 100) {
+            throw new IllegalArgumentException("сценарий " + id + ": порог зачёта должен быть от 0 до 100: " + passScore);
+        }
+        if (timeLimitSec <= 0 || maxAttempts <= 0) {
+            throw new IllegalArgumentException("сценарий " + id + ": лимит времени и число попыток должны быть положительными");
+        }
         this.id = id;
         this.title = title;
         this.passScore = passScore;
@@ -22,6 +28,9 @@ public class Scenario {
     }
 
     public void addCriterion(Criterion criterion) {
+        if (criterion == null) {
+            throw new IllegalArgumentException("критерий не задан");
+        }
         criteria.add(criterion);
     }
 

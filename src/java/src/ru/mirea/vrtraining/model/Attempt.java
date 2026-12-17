@@ -16,6 +16,10 @@ public class Attempt {
     private final List<AttemptError> errors = new ArrayList<>();
 
     Attempt(int id, Assignment assignment, int attemptNo, LocalDateTime startedAt, int durationSec, boolean admitted) {
+        if (attemptNo <= 0 || durationSec < 0 || startedAt == null) {
+            throw new IllegalArgumentException("попытка " + id + ": номер должен быть положительным, "
+                    + "длительность — неотрицательной, время начала — заданным");
+        }
         this.id = id;
         this.assignment = assignment;
         this.attemptNo = attemptNo;
@@ -24,8 +28,24 @@ public class Attempt {
         this.admitted = admitted;
     }
 
-    /** Зафиксировать нарушение критерия (операция 2 из таблицы 3). */
+    /**
+     * Зафиксировать нарушение критерия (операция 2 из таблицы 3).
+     * Критерий должен принадлежать сценарию попытки и встречаться в попытке один раз.
+     */
     public void recordError(Criterion criterion, int count) {
+        if (criterion == null) {
+            throw new IllegalArgumentException("попытка " + id + ": критерий не задан");
+        }
+        if (!getScenario().getCriteria().contains(criterion)) {
+            throw new IllegalArgumentException("попытка " + id + ": критерий " + criterion.getId()
+                    + " не относится к сценарию " + getScenario().getId());
+        }
+        for (AttemptError e : errors) {
+            if (e.getCriterion() == criterion) {
+                throw new IllegalArgumentException("попытка " + id + ": критерий " + criterion.getId()
+                        + " уже записан");
+            }
+        }
         errors.add(new AttemptError(criterion, count));
     }
 

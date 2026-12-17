@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -25,77 +26,116 @@ import ru.mirea.vrtraining.model.Instructor;
 import ru.mirea.vrtraining.model.Position;
 import ru.mirea.vrtraining.model.RegularCriterion;
 import ru.mirea.vrtraining.model.Scenario;
+import ru.mirea.vrtraining.scoring.ScoreCalculator;
 import ru.mirea.vrtraining.service.TrainingRegistry;
 
 /** Загрузка и сохранение данных в том же JSON-формате, что в КТ2 (КТ2: load_data, validate_data). */
 public class JsonDataStore {
 
+    private static final String[] TABLES = {"departments", "positions", "employees", "instructors", "scenarios",
+            "criteria", "assignments", "attempts", "attempt_errors"};
+
+    /**
+     * Загрузка с проверкой: наличие таблиц, обязательные поля и их типы, уникальность id,
+     * внешние ключи, диапазоны значений (в конструкторах модели), принадлежность критерия
+     * сценарию попытки. Все найденные проблемы собираются в DataValidationException.
+     */
     public TrainingRegistry load(Path path) throws IOException, DataValidationException {
         Map<String, Object> root = asMap(JsonParser.parse(Files.readString(path, StandardCharsets.UTF_8)));
         TrainingRegistry reg = new TrainingRegistry();
         List<String> problems = new ArrayList<>();
+        for (String table : TABLES) {
+            if (!(root.get(table) instanceof List)) {
+                problems.add("нет таблицы " + table);
+            }
+        }
 
-        for (Map<String, Object> r : rows(root, "departments")) {
-            reg.addDepartment(new Department(i(r, "id"), s(r, "name")));
+        for (Row r : rows(root, "departments", problems, "id", "#name")) {
+            add(problems, r, () -> reg.addDepartment(new Department(r.i("id"), r.s("name"))));
         }
-        for (Map<String, Object> r : rows(root, "positions")) {
-            reg.addPosition(new Position(i(r, "id"), s(r, "title")));
+        for (Row r : rows(root, "positions", problems, "id", "#title")) {
+            add(problems, r, () -> reg.addPosition(new Position(r.i("id"), r.s("title"))));
         }
-        for (Map<String, Object> r : rows(root, "employees")) {
-            Optional<Department> d = ref(reg.findDepartment(i(r, "department_id")), "employees", "department_id", r, "departments", problems);
-            Optional<Position> p = ref(reg.findPosition(i(r, "position_id")), "employees", "position_id", r, "positions", problems);
+        for (Row r : rows(root, "employees", problems, "id", "department_id", "position_id", "#full_name", "#hire_date")) {
+            Optional<Department> d = ref(reg.findDepartment(r.i("department_id")), r, "department_id", "departments", problems);
+            Optional<Position> p = ref(reg.findPosition(r.i("position_id")), r, "position_id", "positions", problems);
             if (d.isPresent() && p.isPresent()) {
-                reg.addEmployee(new Employee(i(r, "id"), s(r, "full_name"), d.get(), p.get(),
-                        LocalDate.parse(s(r, "hire_date"))));
+                add(problems, r, () -> reg.addEmployee(new Employee(r.i("id"), r.s("full_name"), d.get(), p.get(),
+                        LocalDate.parse(r.s("hire_date")))));
             }
         }
-        for (Map<String, Object> r : rows(root, "instructors")) {
-            reg.addInstructor(new Instructor(i(r, "id"), s(r, "full_name")));
+        for (Row r : rows(root, "instructors", problems, "id", "#full_name")) {
+            add(problems, r, () -> reg.addInstructor(new Instructor(r.i("id"), r.s("full_name"))));
         }
-        for (Map<String, Object> r : rows(root, "scenarios")) {
-            reg.addScenario(new Scenario(i(r, "id"), s(r, "title"), i(r, "pass_score"),
-                    i(r, "time_limit_sec"), i(r, "max_attempts")));
+        for (Row r : rows(root, "scenarios", problems, "id", "pass_score", "time_limit_sec", "max_attempts", "#title")) {
+            add(problems, r, () -> reg.addScenario(new Scenario(r.i("id"), r.s("title"), r.i("pass_score"),
+                    r.i("time_limit_sec"), r.i("max_attempts"))));
         }
-        for (Map<String, Object> r : rows(root, "criteria")) {
-            Optional<Scenario> sc = ref(reg.findScenario(i(r, "scenario_id")), "criteria", "scenario_id", r, "scenarios", problems);
+        for (Row r : rows(root, "criteria", problems, "id", "scenario_id", "penalty", "#name", "?is_critical")) {
+            Optional<Scenario> sc = ref(reg.findScenario(r.i("scenario_id")), r, "scenario_id", "scenarios", problems);
             if (sc.isPresent()) {
-                Criterion c = Boolean.TRUE.equals(r.get("is_critical"))
-                        ? new CriticalCriterion(i(r, "id"), s(r, "name"), i(r, "penalty"))
-                        : new RegularCriterion(i(r, "id"), s(r, "name"), i(r, "penalty"));
-                reg.addCriterion(c, sc.get());
+                add(problems, r, () -> {
+                    Criterion c = Boolean.TRUE.equals(r.get("is_critical"))
+                            ? new CriticalCriterion(r.i("id"), r.s("name"), r.i("penalty"))
+                            : new RegularCriterion(r.i("id"), r.s("name"), r.i("penalty"));
+                    reg.addCriterion(c, sc.get());
+                });
             }
         }
-        for (Map<String, Object> r : rows(root, "assignments")) {
-            Optional<Employee> e = ref(reg.findEmployee(i(r, "employee_id")), "assignments", "employee_id", r, "employees", problems);
-            Optional<Scenario> sc = ref(reg.findScenario(i(r, "scenario_id")), "assignments", "scenario_id", r, "scenarios", problems);
-            Optional<Instructor> in = ref(reg.findInstructor(i(r, "instructor_id")), "assignments", "instructor_id", r, "instructors", problems);
+        for (Row r : rows(root, "assignments", problems, "id", "employee_id", "scenario_id", "instructor_id", "#planned_date")) {
+            Optional<Employee> e = ref(reg.findEmployee(r.i("employee_id")), r, "employee_id", "employees", problems);
+            Optional<Scenario> sc = ref(reg.findScenario(r.i("scenario_id")), r, "scenario_id", "scenarios", problems);
+            Optional<Instructor> in = ref(reg.findInstructor(r.i("instructor_id")), r, "instructor_id", "instructors", problems);
             if (e.isPresent() && sc.isPresent() && in.isPresent()) {
-                reg.addAssignment(new Assignment(i(r, "id"), e.get(), sc.get(), in.get(),
-                        LocalDate.parse(s(r, "planned_date"))));
+                add(problems, r, () -> reg.addAssignment(new Assignment(r.i("id"), e.get(), sc.get(), in.get(),
+                        LocalDate.parse(r.s("planned_date")))));
             }
         }
-        for (Map<String, Object> r : rows(root, "attempts")) {
-            Optional<Assignment> a = ref(reg.findAssignment(i(r, "assignment_id")), "attempts", "assignment_id", r, "assignments", problems);
+        for (Row r : rows(root, "attempts", problems, "id", "assignment_id", "attempt_no", "duration_sec", "#started_at")) {
+            Optional<Assignment> a = ref(reg.findAssignment(r.i("assignment_id")), r, "assignment_id", "assignments", problems);
             if (a.isPresent()) {
                 boolean admitted = !Boolean.FALSE.equals(r.get("admitted"));
-                reg.addAttempt(a.get().addAttempt(i(r, "id"), i(r, "attempt_no"),
-                        LocalDateTime.parse(s(r, "started_at")), i(r, "duration_sec"), admitted));
+                add(problems, r, () -> {
+                    if (reg.findAttempt(r.i("id")).isPresent()) {
+                        throw new IllegalArgumentException("attempts: повтор id " + r.i("id"));
+                    }
+                    reg.addAttempt(a.get().addAttempt(r.i("id"), r.i("attempt_no"),
+                            LocalDateTime.parse(r.s("started_at")), r.i("duration_sec"), admitted));
+                });
             }
         }
         Set<String> errorKeys = new HashSet<>();            // составной первичный ключ attempt_errors
-        for (Map<String, Object> r : rows(root, "attempt_errors")) {
-            Optional<Attempt> t = ref(reg.findAttempt(i(r, "attempt_id")), "attempt_errors", "attempt_id", r, "attempts", problems);
-            Optional<Criterion> c = ref(reg.findCriterion(i(r, "criterion_id")), "attempt_errors", "criterion_id", r, "criteria", problems);
-            if (!errorKeys.add(r.get("attempt_id") + "/" + r.get("criterion_id"))) {
-                problems.add("attempt_errors: повтор ключа (" + r.get("attempt_id") + ", " + r.get("criterion_id") + ")");
+        for (Row r : rows(root, "attempt_errors", problems, "attempt_id", "criterion_id", "count")) {
+            Optional<Attempt> t = ref(reg.findAttempt(r.i("attempt_id")), r, "attempt_id", "attempts", problems);
+            Optional<Criterion> c = ref(reg.findCriterion(r.i("criterion_id")), r, "criterion_id", "criteria", problems);
+            if (!errorKeys.add(r.i("attempt_id") + "/" + r.i("criterion_id"))) {
+                problems.add("attempt_errors: повтор ключа (" + r.i("attempt_id") + ", " + r.i("criterion_id") + ")");
             } else if (t.isPresent() && c.isPresent()) {
-                t.get().recordError(c.get(), i(r, "count"));
+                add(problems, r, () -> t.get().recordError(c.get(), r.i("count")));
             }
+        }
+        if (problems.isEmpty()) {
+            checkNoAttemptsAfterPass(reg, problems);
         }
         if (!problems.isEmpty()) {
             throw new DataValidationException(problems);
         }
         return reg;
+    }
+
+    /** Назначение закрывается зачётом: попыток после зачтённой быть не должно. */
+    private static void checkNoAttemptsAfterPass(TrainingRegistry reg, List<String> problems) {
+        ScoreCalculator calculator = ScoreCalculator.standard();
+        for (Assignment a : reg.getAssignments()) {
+            boolean passed = false;
+            for (Attempt t : a.getAttempts()) {
+                if (passed) {
+                    problems.add("attempts: попытка " + t.getId() + " добавлена после зачтённой попытки назначения "
+                            + a.getId());
+                }
+                passed = passed || calculator.evaluate(t).isPassed();
+            }
+        }
     }
 
     /** Сохранение в формате входного файла (используется командой assign). */
@@ -136,10 +176,75 @@ public class JsonDataStore {
 
     // --- вспомогательные методы ---
 
-    private static <T> Optional<T> ref(Optional<T> found, String table, String column, Map<String, Object> row,
-                                       String target, List<String> problems) {
+    /** Строка таблицы с её номером (для сообщений об ошибках). */
+    private record Row(String table, int no, Map<String, Object> values) {
+        int i(String key) {
+            return ((Number) values.get(key)).intValue();
+        }
+
+        String s(String key) {
+            return (String) values.get(key);
+        }
+
+        Object get(String key) {
+            return values.get(key);
+        }
+
+        String where() {
+            return table + "[" + no + "]";
+        }
+    }
+
+    /**
+     * Строки таблицы, у которых есть все обязательные поля нужного типа.
+     * Поле "x" — целое число, "#x" — непустая строка, "?x" — необязательное логическое.
+     */
+    private static List<Row> rows(Map<String, Object> root, String table, List<String> problems, String... fields) {
+        List<Row> result = new ArrayList<>();
+        if (!(root.get(table) instanceof List<?> list)) {
+            return result;
+        }
+        int no = 0;
+        for (Object o : list) {
+            no++;
+            if (!(o instanceof Map)) {
+                problems.add(table + "[" + no + "]: ожидался JSON-объект");
+                continue;
+            }
+            Row row = new Row(table, no, asMap(o));
+            boolean ok = true;
+            for (String f : fields) {
+                String key = f.replaceFirst("^[#?]", "");
+                Object v = row.get(key);
+                boolean valid = f.startsWith("#") ? v instanceof String str && !str.isBlank()
+                        : f.startsWith("?") ? v == null || v instanceof Boolean
+                        : v instanceof Long;
+                if (!valid) {
+                    String type = f.startsWith("#") ? "непустая строка" : f.startsWith("?") ? "true/false" : "целое число";
+                    problems.add(row.where() + ": поле " + key + " отсутствует или не " + type);
+                    ok = false;
+                }
+            }
+            if (ok) {
+                result.add(row);
+            }
+        }
+        return result;
+    }
+
+    /** Выполнить добавление строки; нарушение правил модели становится проблемой входных данных. */
+    private static void add(List<String> problems, Row r, Runnable action) {
+        try {
+            action.run();
+        } catch (IllegalArgumentException | DateTimeException e) {
+            String message = e.getMessage().replaceFirst("^" + r.table() + ": ", "");
+            problems.add(r.where() + ": " + message);
+        }
+    }
+
+    private static <T> Optional<T> ref(Optional<T> found, Row r, String column, String target, List<String> problems) {
         if (found.isEmpty()) {
-            problems.add(table + ": " + column + "=" + row.get(column) + " не найден в " + target);
+            problems.add(r.table() + ": " + column + "=" + r.get(column) + " не найден в " + target);
         }
         return found;
     }
@@ -150,26 +255,6 @@ public class JsonDataStore {
             throw new IllegalArgumentException("ожидался JSON-объект");
         }
         return (Map<String, Object>) o;
-    }
-
-    private static List<Map<String, Object>> rows(Map<String, Object> root, String table) {
-        List<Map<String, Object>> result = new ArrayList<>();
-        Object value = root.get(table);
-        if (value instanceof List<?> list) {
-            for (Object o : list) {
-                result.add(asMap(o));
-            }
-        }
-        return result;
-    }
-
-    private static int i(Map<String, Object> r, String key) {
-        Object v = r.get(key);
-        return v instanceof Number n ? n.intValue() : -1;
-    }
-
-    private static String s(Map<String, Object> r, String key) {
-        return String.valueOf(r.get(key));
     }
 
     private static Map<String, Object> obj(Object... kv) {

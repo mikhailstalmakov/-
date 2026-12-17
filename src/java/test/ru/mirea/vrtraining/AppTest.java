@@ -11,9 +11,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
+import ru.mirea.vrtraining.io.DataValidationException;
 import ru.mirea.vrtraining.io.JsonDataStore;
 import ru.mirea.vrtraining.io.JsonParser;
 import ru.mirea.vrtraining.io.JsonWriter;
+import ru.mirea.vrtraining.model.Assignment;
+import ru.mirea.vrtraining.model.Attempt;
 import ru.mirea.vrtraining.model.Scenario;
 import ru.mirea.vrtraining.scoring.EvaluationResult;
 import ru.mirea.vrtraining.scoring.ScoreCalculator;
@@ -43,6 +46,9 @@ public class AppTest {
         check("команда score печатает 5 строк", AppTest::scoreCommandOutput);
         check("рейтинг: при равных балле и времени выбирается зачтённая попытка (ревью №1)", AppTest::ratingPrefersPassed);
         check("history для неизвестного сотрудника: сообщение и код 3 (ревью №5)", AppTest::historyUnknownEmployee);
+        check("проверка входных данных: поля, типы, повтор id, диапазоны, таблицы (ревью №2)", AppTest::inputValidation);
+        check("ошибка по критерию чужого сценария отклоняется (ревью №3)", AppTest::foreignCriterionRejected);
+        check("инварианты модели: номер и лимит попыток, повтор критерия (ревью №4)", AppTest::modelInvariants);
         System.out.println("\nВсего: " + total + ", провалено: " + failed);
         System.exit(failed == 0 ? 0 : 1);
     }
@@ -170,13 +176,18 @@ public class AppTest {
         assertTrue(text.contains("попытка 3:  14 б., не зачтено (критическая ошибка)"), text);
     }
 
-    /** Сценарий из ревью: незачтённая попытка (критическая ошибка) с тем же баллом и временем стоит раньше зачтённой. */
+    /**
+     * Сценарий из ревью: незачтённая попытка (критическая ошибка) с тем же баллом и временем стоит в списке
+     * раньше зачтённой. Незачтённая — попытка №1, зачтённая — №2 (попытки после зачёта запрещены проверкой данных).
+     */
+    @SuppressWarnings("unchecked")
     private static void ratingPrefersPassed() throws Exception {
         Path data = modifiedData(root -> {
             table(root, "criteria").add(row("id", 8, "scenario_id", 1, "name", "Тест: критический", "penalty", 10,
                     "is_critical", true));
-            table(root, "attempts").add(0, row("id", 6, "assignment_id", 1, "attempt_no", 2,
-                    "started_at", "2026-11-10T11:00", "duration_sec", 840, "admitted", true));
+            ((Map<String, Object>) table(root, "attempts").get(0)).put("attempt_no", 2);
+            table(root, "attempts").add(0, row("id", 6, "assignment_id", 1, "attempt_no", 1,
+                    "started_at", "2026-11-10T09:00", "duration_sec", 840, "admitted", true));
             table(root, "attempt_errors").add(row("attempt_id", 6, "criterion_id", 8, "count", 1));
         });
         TrainingRegistry reg = new JsonDataStore().load(data);
@@ -184,11 +195,75 @@ public class AppTest {
         assertTrue(r6.getScore() == 90 && !r6.isPassed(), "подготовка: попытка 6 — 90 б., не зачтено");
         RatingService.RatingRow first = new RatingService(reg, ScoreCalculator.standard())
                 .buildRating(reg.findScenario(1).orElseThrow()).get(0);
-        assertTrue(first.attemptNo() == 1 && first.passed(), first.toString());
+        assertTrue(first.attemptNo() == 2 && first.passed(), first.toString());
     }
 
     private static void historyUnknownEmployee() {
         String text = runApp(DATA.toString(), "history", "99");
         assertTrue(text.equals("3\nсотрудник 99 не найден" + System.lineSeparator()), text);
+    }
+
+    /** Загрузка изменённых данных должна завершиться DataValidationException с указанной проблемой. */
+    private static void expectProblem(Consumer<Map<String, Object>> change, String expected) throws Exception {
+        try {
+            new JsonDataStore().load(modifiedData(change));
+        } catch (DataValidationException e) {
+            assertTrue(e.getProblems().contains(expected), "ожидалось «" + expected + "», получено " + e.getProblems());
+            return;
+        }
+        throw new AssertionError("данные приняты без ошибки, ожидалось «" + expected + "»");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> first(Map<String, Object> root, String name) {
+        return (Map<String, Object>) table(root, name).get(0);
+    }
+
+    private static void inputValidation() throws Exception {
+        expectProblem(root -> first(root, "employees").remove("id"),
+                "employees[1]: поле id отсутствует или не целое число");
+        expectProblem(root -> first(root, "employees").remove("full_name"),
+                "employees[1]: поле full_name отсутствует или не непустая строка");
+        expectProblem(root -> table(root, "employees").add(row("id", 1, "full_name", "Подменённый Сотрудник",
+                "department_id", 1, "position_id", 1, "hire_date", "2020-01-01")), "employees[6]: повтор id 1");
+        expectProblem(root -> first(root, "scenarios").put("pass_score", 150),
+                "scenarios[1]: сценарий 1: порог зачёта должен быть от 0 до 100: 150");
+        expectProblem(root -> first(root, "criteria").put("penalty", -5),
+                "criteria[1]: штраф критерия 1 не может быть отрицательным: -5");
+        expectProblem(root -> first(root, "attempts").put("duration_sec", -1),
+                "attempts[1]: попытка 1: номер должен быть положительным, длительность — неотрицательной, "
+                        + "время начала — заданным");
+        expectProblem(root -> first(root, "departments").put("id", 0),
+                "departments[1]: id должен быть положительным, получено 0");
+        expectProblem(root -> root.remove("instructors"), "нет таблицы instructors");
+    }
+
+    private static void foreignCriterionRejected() throws Exception {
+        // попытка 1 относится к сценарию 1, критерий 4 — к сценарию 2
+        expectProblem(root -> table(root, "attempt_errors").add(row("attempt_id", 1, "criterion_id", 4, "count", 1)),
+                "attempt_errors[8]: попытка 1: критерий 4 не относится к сценарию 1");
+    }
+
+    private static void modelInvariants() throws Exception {
+        TrainingRegistry reg = load();
+        Assignment a = reg.findAssignment(4).orElseThrow();       // сценарий 1, лимит 3, одна попытка №1
+        expectThrows(() -> a.addAttempt(100, 1, java.time.LocalDateTime.now(), 600, true), "попытка №1 уже есть");
+        a.addAttempt(101, 2, java.time.LocalDateTime.now(), 600, true);
+        a.addAttempt(102, 3, java.time.LocalDateTime.now(), 600, true);
+        expectThrows(() -> a.addAttempt(103, 4, java.time.LocalDateTime.now(), 600, true), "исчерпан лимит попыток");
+        Attempt t = reg.findAttempt(1).orElseThrow();
+        expectThrows(() -> t.recordError(reg.findCriterion(3).orElseThrow(), 1), "критерий 3 уже записан");
+        expectThrows(() -> t.recordError(reg.findCriterion(4).orElseThrow(), 1), "не относится к сценарию");
+        expectThrows(() -> reg.addScenario(new Scenario(1, "Повтор", 70, 600, 3)), "scenarios: повтор id 1");
+    }
+
+    private static void expectThrows(Runnable action, String fragment) {
+        try {
+            action.run();
+        } catch (IllegalArgumentException e) {
+            assertTrue(e.getMessage().contains(fragment), "ожидалось «" + fragment + "», получено «" + e.getMessage() + "»");
+            return;
+        }
+        throw new AssertionError("исключения нет, ожидалось «" + fragment + "»");
     }
 }

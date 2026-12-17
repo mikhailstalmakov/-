@@ -6,6 +6,9 @@ public class AttemptError {
     private final int count;
 
     public AttemptError(Criterion criterion, int count) {
+        if (criterion == null) {
+            throw new IllegalArgumentException("критерий не задан");
+        }
         if (count <= 0) {
             throw new IllegalArgumentException("число нарушений должно быть положительным: " + count);
         }
