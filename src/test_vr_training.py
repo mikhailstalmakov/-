@@ -71,6 +71,17 @@ def test_assign_rejects_duplicate_open_assignment():
     assert error is None and assignment["id"] == 5
 
 
+def test_rating_prefers_passed_attempt():
+    """Ревью №1: при равных балле и времени в рейтинг идёт зачтённая попытка."""
+    data = vt.load_data(DATA)
+    data["criteria"].append({"id": 8, "scenario_id": 1, "name": "Тест: критический", "penalty": 10, "is_critical": True})
+    data["attempts"].insert(0, {"id": 6, "assignment_id": 1, "attempt_no": 2, "started_at": "2026-11-10T11:00",
+                                "duration_sec": 840, "admitted": True})
+    data["attempt_errors"].append({"attempt_id": 6, "criterion_id": 8, "count": 1})
+    first = vt.build_rating(data, 1)[0]
+    assert first["attempt_no"] == 1 and first["passed"], first
+
+
 def run_all():
     tests = [(name, f) for name, f in sorted(globals().items()) if name.startswith("test_") and callable(f)]
     failed = 0

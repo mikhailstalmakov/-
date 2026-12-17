@@ -202,7 +202,7 @@ def merge(left, right, key):
 
 def build_rating(data, scenario_id):
     """Рейтинг сотрудников по лучшей попытке сценария:
-    по убыванию балла, при равенстве — по возрастанию времени."""
+    по убыванию балла, при равном балле зачтённые выше, затем по возрастанию времени."""
     assignments = index_by_id(data["assignments"])
     employees = index_by_id(data["employees"])
     best = {}                                         # employee_id -> строка рейтинга
@@ -217,9 +217,14 @@ def build_rating(data, scenario_id):
             "duration_sec": attempt["duration_sec"], "attempt_no": attempt["attempt_no"],
         }
         old = best.get(a["employee_id"])
-        if old is None or (row["score"], -row["duration_sec"]) > (old["score"], -old["duration_sec"]):
+        if old is None or rating_key(row) < rating_key(old):
             best[a["employee_id"]] = row
-    return merge_sort(list(best.values()), lambda r: (-r["score"], r["duration_sec"]))
+    return merge_sort(list(best.values()), rating_key)
+
+
+def rating_key(row):
+    """Ключ порядка рейтинга: больше балл, зачтённая попытка, меньше время."""
+    return (-row["score"], not row["passed"], row["duration_sec"])
 
 
 # ---------------------------------------------------------------------------
@@ -379,7 +384,11 @@ def main(argv):
             return 3
         print(format_protocol(build_protocol(data, attempt_id)))
     elif command == "history" and len(args) == 1:
-        for r in employee_history(data, int(args[0])):
+        employee_id = int(args[0])
+        if employee_id not in index_by_id(data["employees"]):
+            print(f"сотрудник {employee_id} не найден")
+            return 3
+        for r in employee_history(data, employee_id):
             print(f"  {r['started_at']}  {r['scenario']:<34} попытка {r['attempt_no']}: "
                   f"{r['score']:>3} б. {'зачтено' if r['passed'] else 'не зачтено'}")
     elif command == "assign" and len(args) == 4:

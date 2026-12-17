@@ -103,8 +103,7 @@ public class App {
                 return 0;
             case "history":
                 if (a.length != 1) break;
-                printHistory(Integer.parseInt(a[0]));
-                return 0;
+                return printHistory(Integer.parseInt(a[0]));
             case "assign":
                 if (a.length != 4) break;
                 return assign(Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2]), a[3]);
@@ -139,15 +138,17 @@ public class App {
         }
     }
 
-    private void printHistory(int employeeId) {
+    private int printHistory(int employeeId) {
         Optional<Employee> employee = registry.findEmployee(employeeId);
         if (employee.isEmpty()) {
-            return;                       // как в КТ2: пустая история
+            out.println("сотрудник " + employeeId + " не найден");
+            return 3;
         }
         for (ProtocolService.HistoryRow r : protocolService.employeeHistory(employee.get())) {
             out.println(String.format("  %s  %-34s попытка %d: %3d б. %s", r.startedAt(), r.scenario(),
                     r.attemptNo(), r.score(), r.passed() ? "зачтено" : "не зачтено"));
         }
+        return 0;
     }
 
     private int assign(int employeeId, int scenarioId, int instructorId, String date) throws IOException {
