@@ -181,7 +181,7 @@ public class JdbcTrainingStore implements TrainingStore {
     }
 
     /** Понятное описание ошибки СУБД по коду SQLSTATE (первая строка сообщения сервера). */
-    static String describe(SQLException e) {
+    public static String describe(SQLException e) {
         if (e.getNextException() != null) {
             e = e.getNextException();               // в пакетной вставке причина лежит во вложенном исключении
         }
@@ -196,7 +196,7 @@ public class JdbcTrainingStore implements TrainingStore {
         }
         return switch (state) {
             case "23505" -> "нарушена уникальность — " + message;
-            case "23503" -> "нарушена ссылочная целостность — " + message;
+            case "23503", "23001" -> "нарушена ссылочная целостность — " + message;   // 23001: ON DELETE RESTRICT
             case "23514" -> "нарушено ограничение — " + message;
             case "23502" -> "не заполнено обязательное поле — " + message;
             default -> message + (state.isEmpty() ? "" : " [SQLSTATE " + state + "]");

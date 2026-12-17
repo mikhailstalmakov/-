@@ -450,12 +450,20 @@ public class DbIntegrationTest {
                 + "VALUES ('Граница', 100, 1, 1)") == null, "граничные значения 100, 1, 1 должны приниматься");
     }
 
+    /** ON DELETE RESTRICT сообщает SQLSTATE 23001 (restrict_violation), а не 23503, как NO ACTION (дефект D1). */
     private static void restrictRules() throws Exception {
-        expect("23503".equals(sqlState("DELETE FROM employees WHERE id = 1")), "сотрудник с назначением удалён");
-        expect("23503".equals(sqlState("DELETE FROM departments WHERE id = 1")), "подразделение с сотрудниками удалено");
-        expect("23503".equals(sqlState("DELETE FROM criteria WHERE id = 3")), "критерий с ошибками удалён");
+        expect("23001".equals(sqlState("DELETE FROM employees WHERE id = 1")), "сотрудник с назначением удалён");
+        expect("23001".equals(sqlState("DELETE FROM departments WHERE id = 1")), "подразделение с сотрудниками удалено");
+        expect("23001".equals(sqlState("DELETE FROM criteria WHERE id = 3")), "критерий с ошибками удалён");
         app("protocol", "1");
-        expect("23503".equals(sqlState("DELETE FROM attempts WHERE id = 1")), "попытка с протоколом удалена");
+        expect("23001".equals(sqlState("DELETE FROM attempts WHERE id = 1")), "попытка с протоколом удалена");
+        try (Connection c = connect(); Statement st = c.createStatement()) {
+            st.execute("DELETE FROM employees WHERE id = 1");
+            throw new AssertionError("сотрудник с назначением удалён");
+        } catch (SQLException e) {
+            String text = JdbcTrainingStore.describe(e);
+            expect(text.startsWith("нарушена ссылочная целостность"), "ошибка RESTRICT не распознана: " + text);
+        }
         expect(sqlState("DELETE FROM employees WHERE id = 4") == null, "сотрудник без назначений должен удаляться");
     }
 
