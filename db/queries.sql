@@ -2,6 +2,8 @@
 --   psql -h localhost -p 5433 -U vr -d vr_training -f db/queries.sql
 -- Отдельный запрос можно выполнить, скопировав его в psql или DBeaver.
 
+SET client_encoding = 'UTF8';   -- файл в UTF-8; без этого psql в консоли Windows читает его как WIN1251
+
 -- Q1. Число записей в таблицах (после seed.sql: 3, 3, 5, 2, 3, 9, 4, 5, 7, 0)
 SELECT 'departments' AS tbl, count(*) FROM departments
 UNION ALL SELECT 'positions', count(*) FROM positions

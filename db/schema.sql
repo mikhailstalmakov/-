@@ -3,6 +3,7 @@
 --   psql -h localhost -p 5433 -U vr -d vr_training -v ON_ERROR_STOP=1 -f db/schema.sql
 -- Повторный запуск пересоздаёт схему (все данные удаляются).
 
+SET client_encoding = 'UTF8';   -- файл в UTF-8; без этого psql в консоли Windows читает его как WIN1251
 SET client_min_messages = warning;
 
 DROP TABLE IF EXISTS protocols, attempt_errors, attempts, assignments, criteria, scenarios,

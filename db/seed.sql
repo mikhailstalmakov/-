@@ -3,6 +3,7 @@
 -- Повторный запуск возвращает базу в исходное состояние для тестов:
 --   psql -h localhost -p 5433 -U vr -d vr_training -v ON_ERROR_STOP=1 -f db/seed.sql
 
+SET client_encoding = 'UTF8';   -- файл в UTF-8; без этого psql в консоли Windows читает его как WIN1251
 BEGIN;
 TRUNCATE protocols, attempt_errors, attempts, assignments, criteria, scenarios,
          instructors, employees, positions, departments RESTART IDENTITY CASCADE;
