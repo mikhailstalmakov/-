@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -26,15 +27,22 @@ public class ProtocolService {
 
     private final TrainingRegistry registry;
     private final ScoreCalculator calculator;
+    private final Clock clock;
 
     public ProtocolService(TrainingRegistry registry, ScoreCalculator calculator) {
+        this(registry, calculator, Clock.systemDefaultZone());
+    }
+
+    /** Источник времени задаётся явно, чтобы протоколы можно было воспроизвести (в тестах — фиксированное время). */
+    public ProtocolService(TrainingRegistry registry, ScoreCalculator calculator, Clock clock) {
         this.registry = registry;
         this.calculator = calculator;
+        this.clock = clock;
     }
 
     /** КТ2: build_protocol. */
     public Protocol buildProtocol(Attempt attempt) {
-        return new Protocol(attempt, calculator.evaluate(attempt), LocalDateTime.now());
+        return new Protocol(attempt, calculator.evaluate(attempt), LocalDateTime.now(clock));
     }
 
     /** КТ2: employee_history — попытки сотрудника в хронологическом порядке. */

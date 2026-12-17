@@ -30,12 +30,18 @@ import ru.mirea.vrtraining.util.MergeSorter;
  * Те же проверки, что в src/test_vr_training.py процедурной версии.
  */
 public class AppTest {
-    private static final Path DATA = Path.of("data", "sample_input.json");
+    /** Путь к примеру: по умолчанию относительно src/java, можно задать -Dvr.data=путь. */
+    private static final Path DATA = Path.of(System.getProperty("vr.data", "data/sample_input.json"));
     private static int failed;
     private static int total;
 
     public static void main(String[] args) throws Exception {
         System.setOut(new PrintStream(new java.io.FileOutputStream(java.io.FileDescriptor.out), true, StandardCharsets.UTF_8));
+        if (!Files.isRegularFile(DATA)) {
+            System.out.println("Не найден " + DATA.toAbsolutePath() + ": запускайте тесты из каталога src/java "
+                    + "или укажите путь: java -Dvr.data=<путь к sample_input.json> -cp out ru.mirea.vrtraining.AppTest");
+            System.exit(2);
+        }
         check("оценки совпадают с таблицей 6 отчёта", AppTest::scoresMatchReport);
         check("сортировка слиянием устойчива", AppTest::mergeSortIsStable);
         check("пустой и одноэлементный список", AppTest::mergeSortEdgeCases);
@@ -43,12 +49,13 @@ public class AppTest {
         check("повторное открытое назначение запрещено", AppTest::duplicateAssignmentRejected);
         check("неизвестный сотрудник даёт ошибку", AppTest::unknownEmployeeRejected);
         check("критическая ошибка проваливает попытку", AppTest::criticalFails);
-        check("команда score печатает 5 строк", AppTest::scoreCommandOutput);
+        check("команда score печатает заголовок и 5 строк оценок", AppTest::scoreCommandOutput);
         check("рейтинг: при равных балле и времени выбирается зачтённая попытка (ревью №1)", AppTest::ratingPrefersPassed);
         check("history для неизвестного сотрудника: сообщение и код 3 (ревью №5)", AppTest::historyUnknownEmployee);
         check("проверка входных данных: поля, типы, повтор id, диапазоны, таблицы (ревью №2)", AppTest::inputValidation);
         check("ошибка по критерию чужого сценария отклоняется (ревью №3)", AppTest::foreignCriterionRejected);
         check("инварианты модели: номер и лимит попыток, повтор критерия (ревью №4)", AppTest::modelInvariants);
+        check("выгрузка протоколов воспроизводима при фиксированном времени (ревью №6)", AppTest::reproducibleExport);
         System.out.println("\nВсего: " + total + ", провалено: " + failed);
         System.exit(failed == 0 ? 0 : 1);
     }
@@ -172,7 +179,8 @@ public class AppTest {
         ByteArrayOutputStream buf = new ByteArrayOutputStream();
         int rc = App.run(new String[]{DATA.toString(), "score"}, new PrintStream(buf, true, StandardCharsets.UTF_8));
         String text = buf.toString(StandardCharsets.UTF_8);
-        assertTrue(rc == 0 && text.lines().count() == 6, text);
+        assertTrue(rc == 0 && text.lines().count() == 1 + 5, text);           // заголовок + 5 попыток
+        assertTrue(text.startsWith("Оценки попыток:"), text);
         assertTrue(text.contains("попытка 3:  14 б., не зачтено (критическая ошибка)"), text);
     }
 
@@ -265,5 +273,22 @@ public class AppTest {
             return;
         }
         throw new AssertionError("исключения нет, ожидалось «" + fragment + "»");
+    }
+
+    private static void reproducibleExport() throws Exception {
+        java.time.Clock fixed = java.time.Clock.fixed(java.time.Instant.parse("2026-12-17T09:00:00Z"),
+                java.time.ZoneOffset.UTC);
+        Path dir = Files.createTempDirectory("vr-export");
+        dir.toFile().deleteOnExit();
+        String[] texts = new String[2];
+        for (int k = 0; k < 2; k++) {
+            TrainingRegistry reg = load();
+            Path file = new ru.mirea.vrtraining.service.ProtocolService(reg, ScoreCalculator.standard(), fixed)
+                    .exportProtocols(dir, "run" + k + ".json", new ru.mirea.vrtraining.format.JsonProtocolFormatter());
+            file.toFile().deleteOnExit();
+            texts[k] = Files.readString(file, StandardCharsets.UTF_8);
+        }
+        assertTrue(texts[0].equals(texts[1]), "выгрузки различаются");
+        assertTrue(texts[0].contains("2026-12-17"), "в created_at нет фиксированной даты");
     }
 }
