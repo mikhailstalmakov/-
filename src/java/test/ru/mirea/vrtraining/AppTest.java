@@ -56,6 +56,7 @@ public class AppTest {
         check("ошибка по критерию чужого сценария отклоняется (ревью №3)", AppTest::foreignCriterionRejected);
         check("инварианты модели: номер и лимит попыток, повтор критерия (ревью №4)", AppTest::modelInvariants);
         check("выгрузка протоколов воспроизводима при фиксированном времени (ревью №6)", AppTest::reproducibleExport);
+        check("нет файла данных: одно понятное сообщение и код 2 (дефект D4)", AppTest::missingFile);
         System.out.println("\nВсего: " + total + ", провалено: " + failed);
         System.exit(failed == 0 ? 0 : 1);
     }
@@ -113,6 +114,11 @@ public class AppTest {
         ByteArrayOutputStream buf = new ByteArrayOutputStream();
         int rc = App.run(args, new PrintStream(buf, true, StandardCharsets.UTF_8));
         return rc + "\n" + buf.toString(StandardCharsets.UTF_8);
+    }
+
+    private static void missingFile() {
+        String text = runApp("нет_такого_файла.json", "score");
+        assertTrue(text.strip().equals("2\nНе удалось прочитать данные: файл не найден: нет_такого_файла.json"), text);
     }
 
     private static void scoresMatchReport() throws Exception {

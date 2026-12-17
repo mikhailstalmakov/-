@@ -1,6 +1,8 @@
 """Тесты процедурной реализации (тоже без классов: функции и assert).
 Запуск из src/:  python test_vr_training.py
 """
+import contextlib
+import io
 import os
 import sys
 
@@ -81,6 +83,18 @@ def test_rating_prefers_passed_attempt():
     data["attempt_errors"].append({"attempt_id": 6, "criterion_id": 8, "count": 1})
     first = vt.build_rating(data, 1)[0]
     assert first["attempt_no"] == 2 and first["passed"], first
+
+
+def run_main(*args):
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = vt.main(["vr_training.py", *args])
+    return rc, buf.getvalue()
+
+
+def test_missing_file_reported_without_traceback():
+    rc, out = run_main("нет_такого_файла.json", "score")
+    assert rc == 2 and out.strip() == "Не удалось прочитать данные: файл не найден: нет_такого_файла.json", (rc, out)
 
 
 def run_all():

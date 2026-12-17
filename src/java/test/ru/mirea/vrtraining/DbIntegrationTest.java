@@ -494,6 +494,7 @@ public class DbIntegrationTest {
         System.setProperty("vr.db.password", "секрет-не-печатать");
         try {
             String[] r = app("score");
+            expectRc(r, 2, "Не удалось прочитать данные: БД jdbc:postgresql://localhost:1/");   // дефект D4
             expectRc(r, 2, "нет соединения с сервером");
             expect(!r[1].contains("секрет-не-печатать"), "пароль попал в вывод");
         } finally {

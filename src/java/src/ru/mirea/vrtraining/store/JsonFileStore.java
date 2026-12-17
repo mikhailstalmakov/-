@@ -1,6 +1,7 @@
 package ru.mirea.vrtraining.store;
 
 import java.io.IOException;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -32,8 +33,10 @@ public class JsonFileStore implements TrainingStore {
     public TrainingRegistry load() throws StoreException, DataValidationException {
         try {
             return json.load(source);
+        } catch (NoSuchFileException e) {
+            throw new StoreException("файл не найден: " + source, e);
         } catch (IOException | RuntimeException e) {
-            throw new StoreException("не удалось прочитать данные: " + e.getMessage(), e);
+            throw new StoreException(source + ": " + e.getMessage(), e);
         }
     }
 

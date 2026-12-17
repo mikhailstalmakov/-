@@ -55,7 +55,7 @@ public class JdbcTrainingStore implements TrainingStore {
                 root.put(t[0], readTable(c, t[0], t[1]));
             }
         } catch (SQLException e) {
-            throw new StoreException("не удалось прочитать данные из БД " + config + ": " + describe(e), e);
+            throw new StoreException("БД " + config + ": " + describe(e), e);
         }
         return new JsonDataStore().build(root);
     }

@@ -361,7 +361,14 @@ def main(argv):
     if len(argv) < 2:
         print(__doc__)
         return 1
-    data = load_data(argv[1])
+    try:
+        data = load_data(argv[1])
+    except FileNotFoundError:
+        print(f"Не удалось прочитать данные: файл не найден: {argv[1]}")
+        return 2
+    except (OSError, ValueError) as exc:          # ValueError — в том числе ошибка разбора JSON
+        print(f"Не удалось прочитать данные: {argv[1]}: {exc}")
+        return 2
     problems = validate_data(data)
     if problems:
         print("Ошибки во входных данных:")
