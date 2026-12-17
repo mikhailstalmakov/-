@@ -268,7 +268,7 @@ public class DbIntegrationTest {
     }
 
     private static void attemptBadCount() throws Exception {
-        expectRc(app("attempt", "4", "2026-12-18T10:00", "900", "2=0"), 3, "должно быть положительным");
+        expectRc(app("attempt", "4", "2026-12-18T10:00", "900", "2=0"), 3, "от 1 до 100");
         expectRc(app("attempt", "4", "2026-12-18T10:00", "900", "2=1", "2=2"), 3, "указан дважды");
         expectRc(app("attempt", "4", "2026-12-18T10:00", "900", "2:1"), 1, "ожидается «критерий=число»");
         expectCount("SELECT count(*) FROM attempts", 5);

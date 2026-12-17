@@ -87,7 +87,7 @@ CREATE TABLE attempts (
 CREATE TABLE attempt_errors (
     attempt_id   integer  NOT NULL REFERENCES attempts (id) ON DELETE CASCADE,
     criterion_id integer  NOT NULL REFERENCES criteria (id) ON DELETE RESTRICT,
-    count        smallint NOT NULL CHECK (count > 0),
+    count        smallint NOT NULL CHECK (count BETWEEN 1 AND 100),   -- как AttemptError.MAX_COUNT
     PRIMARY KEY (attempt_id, criterion_id)
 );
 CREATE INDEX ix_attempt_errors_criterion ON attempt_errors (criterion_id);

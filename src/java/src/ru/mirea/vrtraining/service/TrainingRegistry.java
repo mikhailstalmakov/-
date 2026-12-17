@@ -11,6 +11,7 @@ import java.util.Optional;
 
 import ru.mirea.vrtraining.model.Assignment;
 import ru.mirea.vrtraining.model.Attempt;
+import ru.mirea.vrtraining.model.AttemptError;
 import ru.mirea.vrtraining.model.Criterion;
 import ru.mirea.vrtraining.model.Department;
 import ru.mirea.vrtraining.model.Employee;
@@ -169,9 +170,9 @@ public class TrainingRegistry {
                 throw new BusinessRuleException("критерий " + criterion.getId() + " не относится к сценарию «"
                         + assignment.getScenario().getTitle() + "»");
             }
-            if (e.getValue() <= 0) {
+            if (e.getValue() < 1 || e.getValue() > AttemptError.MAX_COUNT) {
                 throw new BusinessRuleException("число нарушений по критерию " + criterion.getId()
-                        + " должно быть положительным: " + e.getValue());
+                        + " должно быть от 1 до " + AttemptError.MAX_COUNT + ": " + e.getValue());
             }
             errors.put(criterion, e.getValue());
         }
