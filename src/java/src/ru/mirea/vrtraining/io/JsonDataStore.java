@@ -29,7 +29,7 @@ import ru.mirea.vrtraining.model.Scenario;
 import ru.mirea.vrtraining.scoring.ScoreCalculator;
 import ru.mirea.vrtraining.service.TrainingRegistry;
 
-/** Загрузка и сохранение данных в том же JSON-формате, что в КТ2 (КТ2: load_data, validate_data). */
+/** Загрузка и сохранение данных в том же JSON-формате, что в КТ2 (КТ2: load_data, validate_data); построение модели из таблиц. */
 public class JsonDataStore {
 
     private static final String[] TABLES = {"departments", "positions", "employees", "instructors", "scenarios",
@@ -41,7 +41,14 @@ public class JsonDataStore {
      * сценарию попытки. Все найденные проблемы собираются в DataValidationException.
      */
     public TrainingRegistry load(Path path) throws IOException, DataValidationException {
-        Map<String, Object> root = asMap(JsonParser.parse(Files.readString(path, StandardCharsets.UTF_8)));
+        return build(asMap(JsonParser.parse(Files.readString(path, StandardCharsets.UTF_8))));
+    }
+
+    /**
+     * Построение объектной модели из таблиц «имя таблицы → список строк». Используется и для JSON-файла,
+     * и для строк, прочитанных из PostgreSQL (JdbcTrainingStore), поэтому проверки одинаковы.
+     */
+    public TrainingRegistry build(Map<String, Object> root) throws DataValidationException {
         TrainingRegistry reg = new TrainingRegistry();
         List<String> problems = new ArrayList<>();
         for (String table : TABLES) {

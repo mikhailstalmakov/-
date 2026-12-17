@@ -23,3 +23,6 @@ target/
 build/
 out/
 src/java/output/
+
+# JDBC-драйвер скачивается по README, в репозиторий не кладётся
+src/java/lib/

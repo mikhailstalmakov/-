@@ -1,6 +1,7 @@
 package ru.mirea.vrtraining.service;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -71,9 +72,35 @@ public class TrainingRegistry {
     public List<Assignment> getAssignments() { return new ArrayList<>(assignments.values()); }
     public List<Attempt> getAttempts() { return new ArrayList<>(attempts.values()); }
 
-    /** Операция 1 (КТ2: assign_module). Ошибки сообщаются исключением. */
+    /** Проверенные данные для нового назначения. */
+    public record AssignmentRequest(Employee employee, Scenario scenario, Instructor instructor, LocalDate plannedDate) {
+    }
+
+    /** Операция 1 (КТ2: assign_module) в памяти: проверка и создание назначения с id = max + 1. */
     public Assignment assignModule(int employeeId, int scenarioId, int instructorId, String plannedDate,
                                    ScoreCalculator calculator) throws AssignmentException {
+        AssignmentRequest r = checkAssignment(employeeId, scenarioId, instructorId, plannedDate, calculator);
+        return addCreated(nextId(assignments), r);
+    }
+
+    /** Следующий свободный id для хранилища без собственного счётчика (JSON-файл). */
+    public static int nextId(Map<Integer, ?> table) {
+        return table.keySet().stream().mapToInt(Integer::intValue).max().orElse(0) + 1;
+    }
+
+    public int nextAssignmentId() { return nextId(assignments); }
+    public int nextAttemptId() { return nextId(attempts); }
+
+    /** Добавить проверенное назначение с id, который выдало хранилище. */
+    public Assignment addCreated(int id, AssignmentRequest r) {
+        Assignment assignment = new Assignment(id, r.employee(), r.scenario(), r.instructor(), r.plannedDate());
+        addAssignment(assignment);
+        return assignment;
+    }
+
+    /** Бизнес-правила операции 1 без изменения данных. Ошибки сообщаются исключением. */
+    public AssignmentRequest checkAssignment(int employeeId, int scenarioId, int instructorId, String plannedDate,
+                                             ScoreCalculator calculator) throws AssignmentException {
         Employee employee = findEmployee(employeeId)
                 .orElseThrow(() -> new AssignmentException("сотрудник " + employeeId + " не найден"));
         Scenario scenario = findScenario(scenarioId)
@@ -91,9 +118,75 @@ public class TrainingRegistry {
                 throw new AssignmentException("у сотрудника уже есть незавершённое назначение на этот сценарий");
             }
         }
-        int newId = assignments.keySet().stream().mapToInt(Integer::intValue).max().orElse(0) + 1;
-        Assignment assignment = new Assignment(newId, employee, scenario, instructor, date);
-        addAssignment(assignment);
-        return assignment;
+        return new AssignmentRequest(employee, scenario, instructor, date);
+    }
+
+    /** Проверенные данные новой попытки (операция 2). errors сохраняет порядок ввода. */
+    public record AttemptRequest(Assignment assignment, int attemptNo, LocalDateTime startedAt, int durationSec,
+                                 boolean admitted, Map<Criterion, Integer> errors) {
+    }
+
+    /**
+     * Бизнес-правила операции 2 «Провести VR-тренировку и зафиксировать ошибки» без изменения данных:
+     * назначение существует и не закрыто, время начала задано, длительность неотрицательна,
+     * критерии относятся к сценарию назначения и не повторяются, число нарушений положительно.
+     * Номер попытки — следующий по порядку.
+     */
+    public AttemptRequest checkAttempt(int assignmentId, String startedAt, int durationSec, boolean admitted,
+                                       Map<Integer, Integer> errorsById, ScoreCalculator calculator)
+            throws BusinessRuleException {
+        Assignment assignment = findAssignment(assignmentId)
+                .orElseThrow(() -> new BusinessRuleException("назначение " + assignmentId + " не найдено"));
+        List<Attempt> done = assignment.getAttempts();
+        for (Attempt attempt : done) {
+            if (calculator.evaluate(attempt).isPassed()) {
+                throw new BusinessRuleException("назначение " + assignmentId + " закрыто: попытка №"
+                        + attempt.getAttemptNo() + " уже зачтена");
+            }
+        }
+        if (done.size() >= assignment.getScenario().getMaxAttempts()) {
+            throw new BusinessRuleException("назначение " + assignmentId + " закрыто: исчерпан лимит попыток ("
+                    + assignment.getScenario().getMaxAttempts() + ")");
+        }
+        LocalDateTime start;
+        try {
+            start = LocalDateTime.parse(startedAt);
+        } catch (DateTimeParseException e) {
+            throw new BusinessRuleException("неверное время начала '" + startedAt + "', ожидается ГГГГ-ММ-ДДTчч:мм[:сс]");
+        }
+        if (!done.isEmpty() && !start.isAfter(done.get(done.size() - 1).getStartedAt())) {
+            throw new BusinessRuleException("попытка должна начинаться позже предыдущей ("
+                    + done.get(done.size() - 1).getStartedAt() + ")");
+        }
+        if (durationSec < 0) {
+            throw new BusinessRuleException("длительность не может быть отрицательной: " + durationSec);
+        }
+        Map<Criterion, Integer> errors = new LinkedHashMap<>();
+        for (Map.Entry<Integer, Integer> e : errorsById.entrySet()) {
+            Criterion criterion = findCriterion(e.getKey())
+                    .orElseThrow(() -> new BusinessRuleException("критерий " + e.getKey() + " не найден"));
+            if (!assignment.getScenario().getCriteria().contains(criterion)) {
+                throw new BusinessRuleException("критерий " + criterion.getId() + " не относится к сценарию «"
+                        + assignment.getScenario().getTitle() + "»");
+            }
+            if (e.getValue() <= 0) {
+                throw new BusinessRuleException("число нарушений по критерию " + criterion.getId()
+                        + " должно быть положительным: " + e.getValue());
+            }
+            errors.put(criterion, e.getValue());
+        }
+        if (!admitted && !errors.isEmpty()) {
+            throw new BusinessRuleException("у недопущенной попытки не может быть ошибок");
+        }
+        int attemptNo = done.isEmpty() ? 1 : done.get(done.size() - 1).getAttemptNo() + 1;
+        return new AttemptRequest(assignment, attemptNo, start, durationSec, admitted, errors);
+    }
+
+    /** Добавить проверенную попытку с id, который выдало хранилище. */
+    public Attempt addCreated(int id, AttemptRequest r) {
+        Attempt attempt = r.assignment().addAttempt(id, r.attemptNo(), r.startedAt(), r.durationSec(), r.admitted());
+        r.errors().forEach(attempt::recordError);
+        addAttempt(attempt);
+        return attempt;
     }
 }
