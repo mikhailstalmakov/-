@@ -1,4 +1,4 @@
-"""Диаграмма классов UML для КТ3: models/classes.drawio + classes.png из одной геометрии.
+"""Диаграмма классов UML (КТ3, пакет store — КТ4): models/classes.drawio + classes.png из одной геометрии.
 Запуск: py uml.py <папка models>"""
 import os, sys
 from common import FONT, esc, render_png, save, svg_doc
@@ -45,7 +45,7 @@ cls("Attempt", "Attempt", None, 440, 430,
      "+ recordError(criterion: Criterion, count: int): void", "+ getErrors(): List<AttemptError>",
      "+ getScenario(): Scenario", "+ getId(): int", "+ getAssignment(): Assignment", "+ getAttemptNo(): int",
      "+ getStartedAt(): LocalDateTime", "+ getDurationSec(): int", "+ isAdmitted(): boolean"])
-cls("AttemptError", "AttemptError", None, 440, 800, ["- criterion: Criterion", "- count: int"],
+cls("AttemptError", "AttemptError", None, 440, 800, ["+ MAX_COUNT: int = 100 {static}", "- criterion: Criterion", "- count: int"],
     ["+ AttemptError(criterion: Criterion, count: int)", "+ getCriterion(): Criterion", "+ getCount(): int"])
 cls("Protocol", "Protocol", None, 40, 690,
     ["- attempt: Attempt", "- result: EvaluationResult", "- createdAt: LocalDateTime"],
@@ -105,9 +105,14 @@ cls("TrainingRegistry", "TrainingRegistry", None, 40, 1030,
     ["+ addX(x: X): void  — X: Department, Position, Employee,", "      Instructor, Scenario, Assignment, Attempt",
      "+ addCriterion(c: Criterion, owner: Scenario): void",
      "+ findX(id: int): Optional<X>  — для каждой сущности", "+ getXs(): List<X>  — для каждой сущности",
-     "+ assignModule(employeeId: int, scenarioId: int, instructorId: int,",
-     "      plannedDate: String, calc: ScoreCalculator): Assignment"])
-cls("AssignmentException", "AssignmentException", "exception", 40, 1370, [],
+     "+ checkAssignment(...): AssignmentRequest  — правила операции 1",
+     "+ checkAttempt(...): AttemptRequest  — правила операции 2",
+     "+ addCreated(id: int, r: AssignmentRequest | AttemptRequest)",
+     "+ assignModule(...): Assignment  — операция 1 в памяти",
+     "+ nextAssignmentId(): int", "+ nextAttemptId(): int"])
+cls("BusinessRuleException", "BusinessRuleException", "exception", 690, 1420, [],
+    ["+ BusinessRuleException(message: String)"])
+cls("AssignmentException", "AssignmentException", "exception", 40, 1420, [],
     ["+ AssignmentException(message: String)"])
 cls("RatingService", "RatingService", None, 500, 1030,
     ["~ ORDER: Comparator<RatingRow> {static}", "- registry: TrainingRegistry", "- calculator: ScoreCalculator",
@@ -136,7 +141,8 @@ cls("JsonProtocolFormatter", "JsonProtocolFormatter", None, 1700, 1180, ["- CREA
 
 # --- io ---
 cls("JsonDataStore", "JsonDataStore", None, 2170, 1030, [],
-    ["+ load(path: Path): TrainingRegistry", "+ save(reg: TrainingRegistry, path: Path): void",
+    ["+ load(path: Path): TrainingRegistry", "+ build(root: Map<String, Object>): TrainingRegistry",
+     "+ save(reg: TrainingRegistry, path: Path): void",
      "- checkNoAttemptsAfterPass(reg, problems): void {static}"])
 cls("JsonParser", "JsonParser", None, 2170, 1150, ["- text: String", "- pos: int"],
     ["+ parse(text: String): Object {static}", "- readValue(): Object", "- readObject(): Map<String, Object>",
@@ -148,21 +154,44 @@ cls("DataValidationException", "DataValidationException", "exception", 2170, 148
 
 # --- App ---
 cls("App", "App", None, 1600, 1380,
-    ["- registry: TrainingRegistry", "- calculator: ScoreCalculator", "- ratingService: RatingService",
+    ["- registry: TrainingRegistry", "- store: TrainingStore", "- calculator: ScoreCalculator", "- ratingService: RatingService",
      "- protocolService: ProtocolService", "- textFormatter: ProtocolFormatter",
      "- jsonFormatter: ProtocolFormatter", "- out: PrintStream"],
     ["+ main(args: String[]): void {static}", "~ run(args: String[], out: PrintStream): int {static}",
+     "~ openStore(source: String): TrainingStore {static}",
      "~ execute(command: String, a: String[]): int", "- printScores(): void", "- printRating(): void",
-     "- printHistory(employeeId: int): int", "- assign(...): int", "- runDemo(): void"])
+     "- printProtocol(attemptId: int): int", "- printHistory(employeeId: int): int",
+     "- assign(...): int", "- attempt(a: String[]): int", "- runDemo(): void"])
+
+# --- store (КТ4) ---
+cls("TrainingStore", "TrainingStore", "interface", 2750, 1030, [],
+    ["+ load(): TrainingRegistry", "+ saveAssignment(reg: TrainingRegistry, r: AssignmentRequest): Assignment",
+     "+ saveAttempt(reg: TrainingRegistry, r: AttemptRequest): Attempt",
+     "+ saveProtocols(protocols: List<Protocol>): int", "+ describe(): String"])
+cls("JdbcTrainingStore", "JdbcTrainingStore", None, 2750, 1220,
+    ["- TABLES: String[][] {static}", "- config: DbConfig"],
+    ["+ load(): TrainingRegistry", "+ saveAssignment(reg, r): Assignment", "+ saveAttempt(reg, r): Attempt",
+     "+ saveProtocols(protocols): int", "+ describe(): String", "+ describe(e: SQLException): String {static}",
+     "- connect(): Connection"])
+cls("JsonFileStore", "JsonFileStore", None, 3150, 1220,
+    ["- source: Path", "- outDir: Path", "- json: JsonDataStore"],
+    ["+ load(): TrainingRegistry", "+ saveAssignment(reg, r): Assignment", "+ saveAttempt(reg, r): Attempt",
+     "+ saveProtocols(protocols): int", "+ describe(): String"])
+cls("DbConfig", "DbConfig", "record", 2750, 1480,
+    ["- url: String", "- user: String", "- password: String"],
+    ["+ fromEnvironment(): DbConfig {static}", "+ toString(): String  — без пароля"])
+cls("StoreException", "StoreException", "exception", 3150, 1480, [],
+    ["+ StoreException(message: String, cause: Throwable)"])
 
 PACKAGES = [  # имя, x, y, w, h
     ("ru.mirea.vrtraining.model", 20, 50, 1410, 890),
     ("scoring", 1450, 50, 880, 720),
     ("util", 1450, 790, 520, 120),
-    ("service", 20, 970, 1410, 480),
+    ("service", 20, 970, 1410, 520),
     ("format", 1450, 970, 670, 340),
     ("io", 2150, 970, 560, 600),
-    ("(корневой пакет)", 1450, 1340, 670, 320),
+    ("(корневой пакет)", 1450, 1340, 670, 370),
+    ("store", 2730, 970, 860, 640),
 ]
 
 
@@ -222,14 +251,21 @@ E = [
     ("assoc", "RatingService", "t", .9, "MergeSorter", "b", .05, "", "1", "y955"),
     ("comp", "RatingService", "b", .5, "RatingRow", "t", .5, "", "0..*", None),
     ("comp", "ProtocolService", "b", .4, "HistoryRow", "t", .5, "", "0..*", None),
-    ("dep", "TrainingRegistry", "b", .5, "AssignmentException", "t", .5, "", "«throws»", None),
+    ("dep", "TrainingRegistry", "b", .2, "AssignmentException", "t", .5, "", "«throws»", None),
+    ("inh", "AssignmentException", "r", .5, "BusinessRuleException", "l", .5, "", "", None),
+    ("dep", "TrainingRegistry", "b", .75, "BusinessRuleException", "t", .5, "", "«throws»", "y1414"),
     ("dep", "ProtocolService", "r", .5, "ProtocolFormatter", "l", .6, "", "«use»", "x1415"),
     ("real", "TextProtocolFormatter", "t", .5, "ProtocolFormatter", "b", .25, "", "", "y1145"),
     ("real", "JsonProtocolFormatter", "t", .5, "ProtocolFormatter", "b", .75, "", "", "y1145"),
     ("dep", "JsonProtocolFormatter", "r", .5, "JsonWriter", "l", .5, "", "«use»", "x2100"),
     ("dep", "JsonDataStore", "b", .5, "JsonParser", "t", .5, "", "«use»", None),
     ("dep", "JsonDataStore", "r", .7, "DataValidationException", "r", .5, "", "«throws»", "x2660"),
-    ("assoc", "App", "r", .2, "JsonDataStore", "l", .5, "", "1", "x2135"),
+    ("assoc", "App", "r", .23, "TrainingStore", "l", .5, "", "1", "x2722"),
+    ("real", "JdbcTrainingStore", "t", .5, "TrainingStore", "b", .3, "", "", "y1195"),
+    ("real", "JsonFileStore", "t", .5, "TrainingStore", "b", .8, "", "", "y1195"),
+    ("assoc", "JdbcTrainingStore", "b", .3, "DbConfig", "t", .3, "", "1", None),
+    ("dep", "JdbcTrainingStore", "b", .8, "StoreException", "l", .5, "", "«throws»", "L"),
+    ("dep", "JdbcTrainingStore", "l", .25, "JsonDataStore", "r", .4, "", "«use» build", "x2690"),
     ("assoc", "App", "l", .3, "ProtocolService", "b", .95, "", "1", "L"),
     ("assoc", "App", "t", .166, "TextProtocolFormatter", "b", .95, "", "1", None),
     ("assoc", "App", "t", .554, "JsonProtocolFormatter", "b", .3, "", "1", None),
@@ -350,7 +386,7 @@ def overview_svg(x0, y0):
     """Общая схема пакетов (зависимости)."""
     boxes = {"model": (x0 + 20, y0 + 40), "scoring": (x0 + 190, y0 + 40), "util": (x0 + 360, y0 + 40),
              "service": (x0 + 20, y0 + 130), "format": (x0 + 190, y0 + 130), "io": (x0 + 360, y0 + 130),
-             "App": (x0 + 190, y0 + 215)}
+             "App": (x0 + 190, y0 + 215), "store": (x0 + 360, y0 + 215)}
     out = [f'<rect x="{x0}" y="{y0}" width="500" height="280" fill="#fff" stroke="#000" stroke-width="1"/>',
            text(x0 + 10, y0 + 20, "Схема пакетов ru.mirea.vrtraining", bold=True)]
     W, H = 120, 34
@@ -367,7 +403,8 @@ def overview_svg(x0, y0):
     for a, b, sa, sb in [("model", "scoring", "r", "l"), ("scoring", "model", "l", "r"), ("model", "util", "t", "t"),
                          ("service", "model", "t", "b"), ("service", "scoring", "r", "b"), ("format", "model", "t", "b"),
                          ("format", "io", "r", "l"), ("io", "service", "b", "b"), ("App", "service", "l", "b"),
-                         ("App", "format", "t", "b"), ("App", "io", "r", "b")]:
+                         ("App", "format", "t", "b"), ("App", "store", "r", "l"), ("store", "io", "t", "b"),
+                         ("store", "service", "b", "b")]:
         if a == "model" and b == "util":
             (ax, ay), (bx, by) = boxes[a], boxes[b]
             pts = [(ax + W / 2, ay), (ax + W / 2, ay - 10), (bx + W / 2, ay - 10), (bx + W / 2, by)]
@@ -385,9 +422,9 @@ def overview_svg(x0, y0):
         elif a == "App" and b == "service":
             (ax, ay), (bx, by) = boxes[a], boxes[b]
             out.append(edge_svg("dep", [(ax, ay + H / 2), (bx + W / 2, ay + H / 2), (bx + W / 2, by + H)], "", ""))
-        elif a == "App" and b == "io":
+        elif a == "store" and b == "service":
             (ax, ay), (bx, by) = boxes[a], boxes[b]
-            out.append(edge_svg("dep", [(ax + W, ay + H / 2), (bx + W / 2 - 20, ay + H / 2), (bx + W / 2 - 20, by + H)], "", ""))
+            out.append(edge_svg("dep", [(ax + W / 2, ay + H), (ax + W / 2, ay + H + 14), (bx + 30, ay + H + 14), (bx + 30, by + H)], "", ""))
         elif a == "service" and b == "scoring":
             (ax, ay), (bx, by) = boxes[a], boxes[b]
             out.append(edge_svg("dep", [(ax + W, ay + 8), (bx + 20, ay + 8), (bx + 20, by + H)], "", ""))
@@ -426,7 +463,7 @@ def build_edges():
 
 
 def main(out_dir):
-    W, H = 2730, 1830
+    W, H = 3620, 1830
     edges = build_edges()
     body = []
     for p in PACKAGES:
@@ -435,11 +472,12 @@ def main(out_dir):
         body.append(edge_svg(kind, pts, m1, m2))
     for c in C.values():
         body.append(class_svg(c))
-    body.append(overview_svg(20, 1500))
-    body.append(legend_svg(540, 1500))
-    body.append(text(1060, 1700, "Диаграмма классов ООП-реализации (Java 21), КТ3", size=16, bold=True))
-    body.append(text(1060, 1725, "Классы model соответствуют сущностям логической модели КТ2;", size=12))
-    body.append(text(1060, 1743, "Person и подклассы Criterion введены для общего поведения (см. отчёт).", size=12))
+    body.append(overview_svg(20, 1510))
+    body.append(legend_svg(540, 1510))
+    body.append(text(1060, 1735, "Диаграмма классов ООП-реализации (Java 21), КТ3–КТ4", size=16, bold=True))
+    body.append(text(1060, 1760, "Классы model соответствуют сущностям логической модели КТ2;", size=12))
+    body.append(text(1060, 1778, "Person и подклассы Criterion введены для общего поведения (см. отчёт).", size=12))
+    body.append(text(1060, 1796, "Пакет store отделяет доступ к данным (PostgreSQL или JSON-файл) от бизнес-логики.", size=12))
     sp = os.path.join(out_dir, "_classes.svg")
     save(sp, svg_doc(W, H, "".join(body)))
     render_png(sp, os.path.join(out_dir, "classes.png"), W, H, scale=1.6)
